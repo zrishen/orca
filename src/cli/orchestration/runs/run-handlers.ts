@@ -31,7 +31,7 @@ export const ORCHESTRATION_RUN_HANDLERS: Record<string, CommandHandler> = {
       from
     })
     if (unboundRunId && unboundRunId !== result.result.run.id) {
-      result.result.next = olderRuntimeUnboundRunNext(unboundRunId)
+      result.result.next = olderRuntimeUnboundRunNext(unboundRunId, from)
     }
     if (!flags.has('full')) {
       printOrchestrationResult(result, json, {

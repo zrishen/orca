@@ -114,7 +114,7 @@ export const ORCHESTRATION_WORKER_LAUNCH_HANDLER: Record<string, CommandHandler>
             return recovered
           }
         }
-        throw await explainOlderRuntimeRunRequired(client, error)
+        throw await explainOlderRuntimeRunRequired(client, error, params.from)
       })
       .finally(() => {
         if (wakeNote) {

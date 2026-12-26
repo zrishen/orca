@@ -16,7 +16,8 @@ async function runtimeLacks(client: RuntimeClient, capability: string): Promise<
 /** An older server refuses worker-start without a bound Run; tell the agent instead of creating one. */
 export async function explainOlderRuntimeRunRequired(
   client: RuntimeClient,
-  error: unknown
+  error: unknown,
+  from?: string
 ): Promise<unknown> {
   if (!(error instanceof RuntimeClientError) || error.code !== 'run_required') {
     return error
@@ -25,12 +26,22 @@ export async function explainOlderRuntimeRunRequired(
     client,
     ORCHESTRATION_WORKER_START_IMPLICIT_RUN_RUNTIME_CAPABILITY
   ).catch(() => false)
-  return older
-    ? new RuntimeClientError(
-        'incompatible_runtime',
-        `This Orca server is an older version and needs a Run first. Run \`${renderCommand([resolveOrchestrationCliExecutable()])} orchestration run-create --objective "<goal>" --json\`, then run this worker-start again.`
-      )
-    : error
+  if (!older) {
+    return error
+  }
+  const command = renderCommand([
+    resolveOrchestrationCliExecutable(),
+    'orchestration',
+    'run-create',
+    '--objective',
+    '<goal>',
+    ...(from ? ['--from', from] : []),
+    '--json'
+  ])
+  return new RuntimeClientError(
+    'incompatible_runtime',
+    `This Orca server is an older version and needs a Run first. Run \`${command}\`, then run this worker-start again.`
+  )
 }
 
 /** The Run an older server will unbind from this coordinator when it creates another. */
@@ -47,13 +58,14 @@ export async function findRunOlderRuntimeWillUnbind(
   return current.result.run?.id ?? null
 }
 
-export function olderRuntimeUnboundRunNext(runId: string): string {
+export function olderRuntimeUnboundRunNext(runId: string, from?: string): string {
   const command = renderCommand([
     resolveOrchestrationCliExecutable(),
     'orchestration',
     'run-use',
     '--id',
     runId,
+    ...(from ? ['--from', from] : []),
     '--json'
   ])
   return `This Orca server is an older version and keeps one Run per coordinator; ${runId} is no longer bound to you. Switch back with \`${command}\`.`

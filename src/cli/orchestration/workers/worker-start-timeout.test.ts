@@ -139,6 +139,45 @@ test('a paired server completed receipt is not returned as a local start', async
   ).resolves.toBeUndefined()
 })
 
+test('older-runtime run guidance keeps the explicit --from caller', async () => {
+  const client = new RuntimeClient(tmpdir(), 1_000, null, null)
+  vi.spyOn(client, 'call').mockImplementation(async (method) => {
+    if (method === 'orchestration.workerStart') {
+      throw new RuntimeClientError('run_required', 'This Orca server requires a Run.')
+    }
+    if (method === 'status.get') {
+      return {
+        id: 'status',
+        ok: true,
+        result: { capabilities: [] },
+        _meta: { runtimeId: 'r' }
+      }
+    }
+    throw new Error(`unexpected RPC method: ${method}`)
+  })
+
+  const failure: unknown = await Promise.resolve(
+    ORCHESTRATION_WORKER_LAUNCH_HANDLER['orchestration worker-start']({
+      flags: new Map<string, string | boolean>([
+        ['agent', 'codex'],
+        ['task', 'task_1'],
+        ['from', 'term_explicit']
+      ]),
+      client,
+      cwd: tmpdir(),
+      json: true
+    })
+  ).then(
+    () => undefined,
+    (error: unknown) => error
+  )
+
+  expect(failure).toMatchObject({
+    code: 'incompatible_runtime',
+    message: expect.stringMatching(/run-create --objective .*--from term_explicit --json/)
+  })
+})
+
 const LOST = ['remote_runtime_unavailable', 'Remote Orca runtime stopped responding.'] as const
 const RECEIPT = { dispatchId: 'dispatch:original', taskId: 'task:original', state: 'ready' }
 
