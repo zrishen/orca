@@ -42,6 +42,10 @@ import { assertOpenCodeCopyUsesLocalStore } from '#shared/agent-launch/startup/o
 import { ompAgentDir, ompDefaultAgentDir, readOmpMcpServers } from '../omp/omp-mcp-servers'
 import { OMP_SESSION_HISTORY } from '../omp/omp-session-history'
 import { OMP_TRANSCRIPT_IMPORT } from '../omp/omp-transcript-import'
+import {
+  OMP_MODEL_LIST_ARGS,
+  parseOmpModelEfforts
+} from '#shared/agent-session/options/model-catalog/omp-model-list-probe'
 import { ANTIGRAVITY_LAUNCH_SPEC } from '../antigravity/acp/antigravity-acp-launch-spec'
 import { COPILOT_LAUNCH_SPEC } from '../copilot/copilot-acp-launch-spec'
 import { KIMI_LAUNCH_SPEC } from '../kimi/kimi-acp-launch-spec'
@@ -196,7 +200,12 @@ const OMP_LAUNCH_SPEC: AcpLaunchSpec = {
     listingNamesConfiguredModel: true,
     argsInSessionFolder: (folder, args) => [...args, '--session-dir', folder],
     // Earlier releases answer session/new while provider discovery still runs.
-    waitsForEveryProvider: (version) => hasReachedAppVersion(version, '19.3.0')
+    waitsForEveryProvider: (version) => hasReachedAppVersion(version, '19.3.0'),
+    // `omp acp` reports thought_level for the active model only; fill the rest from `omp models --json`.
+    fallbackEfforts: {
+      args: OMP_MODEL_LIST_ARGS,
+      parse: parseOmpModelEfforts
+    }
   },
   // Custom providers live in models.yml; enabledModels and disabledProviders in config.yml.
   // The account binding always sets PI_CODING_AGENT_DIR.

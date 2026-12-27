@@ -166,6 +166,11 @@ export type AcpSessionModelDiscovery = {
   listsCommandsInChatFolder?: true
   /** Whether this release answers a new session only after every provider listed its models. */
   waitsForEveryProvider?(version: string): boolean
+  /** Single-shot CLI listing used to fill per-model efforts left unknown by the listing session. */
+  fallbackEfforts?: {
+    args: readonly string[]
+    parse(stdout: string): ReadonlyMap<string, AgentSessionOptionChoice[]>
+  }
 }
 
 export type AcpListingSession = {

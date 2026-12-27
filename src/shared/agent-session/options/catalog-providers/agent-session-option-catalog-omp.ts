@@ -1,14 +1,43 @@
 import { agentChoiceCliApply } from '../../../agent-launch/choices/agent-choice-cli-apply'
+import type { ThinkingLevel } from '../../../source-control/ai/generation/commit-message-agent-spec'
 import type {
   AgentSessionOptionCatalog,
   CatalogModel,
   CatalogOption
 } from './agent-session-option-catalog-types'
-import { parseOmpModelList } from '../model-catalog/omp-model-list-probe'
+import {
+  OMP_AUTO_THINKING_DESCRIPTION,
+  parseOmpModelList
+} from '../model-catalog/omp-model-list-probe'
 
-/** Private enrichment-gate parser with option-free rows; actual probes parse through agent-model-probe-spec.ts. */
+export function createOmpCatalogOptions(
+  thinkingLevels?: readonly ThinkingLevel[]
+): CatalogOption[] {
+  if (!thinkingLevels?.length) {
+    return []
+  }
+  return [
+    {
+      ...OMP_THINKING,
+      kind: {
+        type: 'select',
+        choices: thinkingLevels.map(({ id, label }) => ({
+          value: id,
+          label,
+          ...(id === 'auto' ? { description: OMP_AUTO_THINKING_DESCRIPTION } : {})
+        })),
+        defaultValue: ''
+      }
+    }
+  ]
+}
+
+/** Private enrichment-gate parser; actual CLI probes parse through agent-model-probe-spec.ts. */
 function parseOmpCatalogModels(stdout: string): CatalogModel[] {
-  return parseOmpModelList(stdout).map((model) => ({ ...model, options: [] }))
+  return parseOmpModelList(stdout).map(({ thinkingLevels, ...model }) => ({
+    ...model,
+    options: createOmpCatalogOptions(thinkingLevels)
+  }))
 }
 
 // Every level `omp --thinking` accepts.

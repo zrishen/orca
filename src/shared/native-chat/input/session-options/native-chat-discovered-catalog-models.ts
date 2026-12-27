@@ -1,4 +1,5 @@
 import { createClaudeCatalogOptions } from '../../../agent-session/options/catalog-providers/agent-session-option-catalog-claude-codex'
+import { createOmpCatalogOptions } from '../../../agent-session/options/catalog-providers/agent-session-option-catalog-omp'
 import { optionCatalogAgent } from '../../../agent-session/options/option-catalog-agent'
 import {
   getAgentSessionOptionCatalog,
@@ -26,7 +27,9 @@ export function catalogModelsFromModelDiscovery(
   agent: AgentType,
   result: NativeChatModelDiscoveryResult
 ): CatalogModel[] | null {
-  const isClaude = optionCatalogAgent(agent) === 'claude'
+  const catalogAgent = optionCatalogAgent(agent)
+  const isClaude = catalogAgent === 'claude'
+  const isOmp = catalogAgent === 'omp'
   if (
     !result.success ||
     result.models.length === 0 ||
@@ -50,17 +53,20 @@ export function catalogModelsFromModelDiscovery(
           effortLevelIds: model.thinkingLevels?.map(({ id }) => id) ?? [],
           supportsFastMode: model.supportsFastMode
         })
-      : []
+      : isOmp
+        ? createOmpCatalogOptions(model.thinkingLevels)
+        : []
   }))
 }
 
-/** Discovered models as the picker lists them: Claude's own, or merged with the seed so its option menus stay. */
+/** Discovered models as the picker lists them: Claude/OMP own per-model options; others merge with the seed so its option menus stay. */
 export function mergeDiscoveredCatalogModels(
   agent: AgentType,
   catalog: AgentSessionOptionCatalog,
   discovered: readonly CatalogModel[]
 ): CatalogModel[] {
-  if (optionCatalogAgent(agent) === 'claude') {
+  const catalogAgent = optionCatalogAgent(agent)
+  if (catalogAgent === 'claude' || catalogAgent === 'omp') {
     return [...discovered]
   }
   return catalog.discoveredModelsAreAuthoritative

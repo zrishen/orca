@@ -67,6 +67,47 @@ export type AcpModelCatalogProbeDeps = AcpLaunchInvocationDeps & {
   discardExitWaitMs?: number
 }
 
+async function applySessionFallbackEfforts(input: {
+  agent: string
+  models: AgentSessionModelOption[]
+  fallback: NonNullable<discoveryPolicy.AcpSessionModelDiscovery['fallbackEfforts']>
+  launch: {
+    command: string
+    prefixArgs: readonly string[]
+    cwd: string
+    env: Record<string, string>
+    envToDelete: string[]
+  }
+  signal?: AbortSignal
+  runListing: typeof runAgentModelCatalogListing
+  assertCurrent: () => void
+}): Promise<AgentSessionModelOption[]> {
+  if (!input.models.some((row) => row.effortsKnown === false)) {
+    return input.models
+  }
+  input.assertCurrent()
+  const listedEfforts = await input
+    .runListing(
+      {
+        command: input.launch.command,
+        args: [...input.launch.prefixArgs, ...input.fallback.args],
+        cwd: input.launch.cwd,
+        env: input.launch.env,
+        envToDelete: input.launch.envToDelete
+      },
+      { site: `${input.agent}-model-efforts-probe`, signal: input.signal }
+    )
+    .then((stdout) => input.fallback.parse(withoutLeadingTerminalEscapes(stdout)))
+    .catch((error: unknown) => {
+      if (input.signal?.aborted) {
+        throw error
+      }
+      return undefined
+    })
+  input.assertCurrent()
+  return discoveryPolicy.applyConfigModelEfforts(input.models, listedEfforts, 'unknown-only')
+}
+
 /** Uses the same binary, account and scrubbed environment as chats. */
 export function createAcpModelCatalogProbe(
   agentSpec: AcpLaunchSpec,
@@ -263,7 +304,17 @@ export function createAcpModelCatalogProbe(
               assertStructuredAgentResolutionCurrent(operation)
               result = { ...(await listInSession(undefined)), attemptedModels: [launchedModel] }
             }
-            models = result.models
+            models = listing.fallbackEfforts
+              ? await applySessionFallbackEfforts({
+                  agent: spec.agent,
+                  models: result.models,
+                  fallback: listing.fallbackEfforts,
+                  launch: { command, prefixArgs, cwd: workspace || cwd, env, envToDelete },
+                  signal: gate.signal,
+                  runListing: deps.runListing ?? runAgentModelCatalogListing,
+                  assertCurrent: current
+                })
+              : result.models
             attemptedModels = result.attemptedModels
             configured = result.configured
           } else {
